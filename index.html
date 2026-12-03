@@ -41,6 +41,9 @@ button.big{padding:12px 22px;font-size:16px}
 #text{white-space:pre-wrap;font-size:14px;max-height:340px;overflow:auto;background:var(--bg);border-radius:8px;padding:10px;border:1px solid var(--line);min-height:80px}
 #text .ts{color:var(--grey);font-size:12px}
 .big-time{font-size:28px;font-variant-numeric:tabular-nums;font-weight:600;color:var(--anth)}
+.wahl{flex:1 1 240px;display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer;font-size:14px;color:var(--text)}
+.wahl:has(input:checked){border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.wahl input{margin-top:4px}
 .check{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:var(--text)}
 .check input{margin-top:3px}
 details summary{cursor:pointer;color:var(--soft);font-size:13px}
@@ -93,9 +96,12 @@ Der Browser merkt sich die Ordner; ab und zu fragt er kurz nach der Bestätigung
 
 <section class="card">
 <h2><span class="nr">3</span>Aufnahme <span id="liveState" class="pill">bereit</span></h2>
-<div class="row" style="gap:18px">
- <label class="check"><input type="checkbox" id="useSys"> <span><b>Online-Besprechung</b> – auch den Ton aus Lautsprecher/Kopfhörer mitschneiden<br><span class="muted">Beim Start »Gesamten Bildschirm« wählen und <b>»Systemaudio freigeben«</b> anhaken.</span></span></label>
+<p class="muted" style="margin:0 0 6px">Was soll aufgenommen werden?</p>
+<div class="row" style="gap:10px;align-items:stretch">
+ <label class="wahl"><input type="radio" name="quelle" id="qMic" checked> <span><b>🎤 Besprechung im Raum</b><br><span class="muted">Nur das Mikrofon – nimmt alle im Raum auf.</span></span></label>
+ <label class="wahl"><input type="radio" name="quelle" id="useSys"> <span><b>🎧 Online-Besprechung</b> (Teams, Webex …)<br><span class="muted">Mikrofon <b>und</b> der Ton, den du im Kopfhörer bzw. Lautsprecher hörst.</span></span></label>
 </div>
+<p id="sysHilfe" class="hint hidden">Ist in Windows <b>»Stereomix«</b> eingeschaltet, nimmt die Seite den Computerton direkt ab – ohne weiteres Fenster. Sonst fragt der Browser einmal pro Aufnahme: Bildschirm anklicken → Haken bei <b>»Systemaudio freigeben«</b> → <b>Teilen</b>. Übertragen wird dabei nichts – die Seite nimmt nur den Ton.</p>
 <label class="check" style="margin-top:10px"><input type="checkbox" id="announced"> <span>Die Aufnahme wurde angekündigt, alle Teilnehmenden sind einverstanden.</span></label>
 <div class="row" style="margin-top:14px">
  <button id="start" class="prim big">● Aufnahme starten</button>
@@ -105,7 +111,7 @@ Der Browser merkt sich die Ordner; ab und zu fragt er kurz nach der Bestätigung
 </div>
 <div class="row" style="margin-top:10px">
  <span class="muted" style="width:92px">Mikrofon</span><div class="meter"><i id="mMic"></i></div>
- <span class="muted" style="width:92px">Systemton</span><div class="meter"><i id="mSys"></i></div>
+ <span class="muted" style="width:92px">Computerton</span><div class="meter"><i id="mSys"></i></div>
 </div>
 <p id="recHint" class="hint"></p>
 <div id="text" aria-live="polite"><span class="muted">Hier erscheint der Text, sobald die ersten 30 Sekunden verschriftet sind.</span></div>
@@ -142,7 +148,7 @@ Der Browser merkt sich die Ordner; ab und zu fragt er kurz nach der Bestätigung
 <div class="row"><button id="wipe">Alle Aufnahmen jetzt löschen</button><button id="dropModel">Sprachmodell entfernen</button></div>
 </details>
 </section>
-<p class="muted" style="text-align:center">Protokoll-Aufnahme · Kansoka · Version 1.2</p>
+<p class="muted" style="text-align:center">Protokoll-Aufnahme · Kansoka · Version 1.4</p>
 </main>
 
 <script>
@@ -292,6 +298,10 @@ async function nummerVorschlagen() {
 $('selProj').onchange = reihenLaden;
 $('selReihe').onchange = () => { localStorage.setItem('reihe:' + $('selProj').value, $('selReihe').value); nummerVorschlagen(); };
 $('datum').valueAsDate = new Date();
+const sysHilfe = () => $('sysHilfe').classList.toggle('hidden', !$('useSys').checked);
+$('useSys').onchange = sysHilfe; $('qMic').onchange = sysHilfe;
+try { if (localStorage.getItem('quelle') === 'sys') { $('useSys').checked = true; sysHilfe(); } } catch {}
+for (const r of [$('useSys'), $('qMic')]) r.addEventListener('change', () => { try { localStorage.setItem('quelle', $('useSys').checked ? 'sys' : 'mic'); } catch {} });
 
 function metaLesen() {
   const p = $('selProj').value, r = $('selReihe').value;
@@ -479,12 +489,28 @@ async function aufnehmen(fortsetzen) {
     streams = [mic];
     let sys = null;
     if ($('useSys').checked) {
+      // 1. Weg ohne Rückfrage: Windows-Aufnahmegerät »Stereomix« (falls eingeschaltet)
+      let loop = null;
       try {
-        sys = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-          systemAudio: 'include', selfBrowserSurface: 'exclude', surfaceSwitching: 'include' });
-        streams.push(sys);
-        if (!sys.getAudioTracks().length) $('recHint').innerHTML = '<span class="warn">Kein Systemton – beim Teilen »Systemaudio freigeben« anhaken (Stopp, neu starten). Mikrofon läuft.</span>';
-      } catch { $('recHint').innerHTML = '<span class="warn">Bildschirm nicht geteilt – es läuft nur das Mikrofon.</span>'; }
+        const geraete = await navigator.mediaDevices.enumerateDevices();
+        loop = geraete.find(g => g.kind === 'audioinput' && /stereo ?mix|what u hear|was sie hören|loopback|wave out/i.test(g.label));
+      } catch {}
+      if (loop) {
+        try {
+          sys = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: loop.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+          streams.push(sys);
+        } catch { sys = null; }
+      }
+      // 2. Weg über das Freigabe-Fenster des Browsers
+      if (!sys) {
+        try {
+          sys = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'monitor' }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+            systemAudio: 'include', selfBrowserSurface: 'exclude', surfaceSwitching: 'exclude', monitorTypeSurfaces: 'include' });
+          streams.push(sys);
+          sys.getVideoTracks().forEach(t => { t.enabled = false; });
+          if (!sys.getAudioTracks().length) $('recHint').innerHTML = '<span class="warn">Kein Computerton – beim Teilen fehlte der Haken »Systemaudio freigeben«. Stopp drücken, dann »Aufnahme fortsetzen« und richtig teilen. Das Mikrofon läuft.</span>';
+        } catch { $('recHint').innerHTML = '<span class="warn">Fenster »Bildschirm teilen« abgebrochen – es läuft nur das Mikrofon.</span>'; }
+      }
     }
     ctx = new AudioContext();
     const mod = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
@@ -509,11 +535,11 @@ async function aufnehmen(fortsetzen) {
     recorder.ondataavailable = (e) => { if (e.data.size && sitzung) put('ton', e.data, `${sitzung.id}:${pad(tonTeil++, 5)}`); };
     // Sitzung anlegen
     const jetzt = new Date();
-    const quellen = sys && sys.getAudioTracks().length ? 'Mikrofon + Systemton' : 'Mikrofon';
+    const quellen = sys && sys.getAudioTracks().length ? 'Mikrofon + Computerton' : 'Mikrofon';
     if (fortsetzen) {
       (sitzung.pausen ||= []).push({ von: sitzung.ende, bis: uhr(jetzt), bei: sitzung.versatz });
       sitzung.status = 'aufnahme'; sitzung.ende = '';
-      if (quellen !== sitzung.quellen) sitzung.quellen = 'Mikrofon (+ teils Systemton)';
+      if (quellen !== sitzung.quellen) sitzung.quellen = 'Mikrofon (+ teils Computerton)';
       abschnittNr = Math.max(-1, ...sitzung.abschnitte.map(a => a.i)) + 1;
       laufBasis = sitzung.versatz;
     } else {
