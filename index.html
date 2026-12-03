@@ -139,9 +139,13 @@ Der Browser merkt sich die Ordner; ab und zu fragt er kurz nach der Bestätigung
 <div class="row"><button id="wipe">Alle Aufnahmen jetzt löschen</button><button id="dropModel">Sprachmodell entfernen</button></div>
 </details>
 </section>
-<p class="muted" style="text-align:center">Protokoll-Aufnahme · Kansoka · Version 1.0</p>
+<p class="muted" style="text-align:center">Protokoll-Aufnahme · Kansoka · Version 1.1</p>
 </main>
 
+<script>
+window.addEventListener('error', (e) => { const b = document.getElementById('browserWarn'); if (b) { b.classList.remove('hidden'); b.innerHTML = '<b class="err">Fehler beim Laden der Seite:</b> ' + (e.message || e.error) + '<p class="hint">Bitte Strg + F5 drücken. Hilft das nicht, diesen Text an das Bauteam schicken.</p>'; } });
+window.addEventListener('unhandledrejection', (e) => { const b = document.getElementById('browserWarn'); if (b) { b.classList.remove('hidden'); b.innerHTML = '<b class="err">Fehler:</b> ' + (e.reason && (e.reason.name + ' – ' + e.reason.message) || e.reason) + '<p class="hint">Bitte Strg + F5 drücken. Hilft das nicht, diesen Text an das Bauteam schicken.</p>'; } });
+</script>
 <script type="module">
 // ---------------------------------------------------------------- Grundwerte
 const HALTEN_TAGE = 5;
@@ -164,6 +168,7 @@ if (!window.showDirectoryPicker) $('browserWarn').classList.remove('hidden');
 
 // ---------------------------------------------------------------- IndexedDB
 const db = await new Promise((ok, err) => {
+  setTimeout(() => err(new Error('Browser-Speicher (IndexedDB) nicht verfügbar – privates Fenster oder Speicher blockiert?')), 5000);
   const r = indexedDB.open('protokoll-aufnahme', 1);
   r.onupgradeneeded = () => {
     const d = r.result;
@@ -207,11 +212,19 @@ async function ordnerAnzeigen() {
   $('setupState').className = 'pill' + (p && t ? ' ok' : '');
   if (p) await projekteLaden(); else listeFuellen([]);
 }
+function ordnerFehler(e, el) {
+  if (e && e.name === 'AbortError') return;   // Auswahl abgebrochen
+  el.innerHTML = `<span class="err">Ordnerauswahl nicht möglich: ${e && (e.name + ' – ' + e.message)}</span>`;
+}
 $('pickProj').onclick = async () => {
-  try { projDir = await showDirectoryPicker({ id: 'projekte', mode: 'readwrite' }); await kvSet('projDir', projDir); await ordnerAnzeigen(); } catch {}
+  if (!window.showDirectoryPicker) return ordnerFehler({ name: 'Browser', message: 'bitte Edge oder Chrome öffnen (nicht im Claude-Fenster)' }, $('projName'));
+  let h; try { h = await showDirectoryPicker({ id: 'projekte', mode: 'readwrite' }); } catch (e) { return ordnerFehler(e, $('projName')); }
+  projDir = h; try { await kvSet('projDir', h); } catch {} await ordnerAnzeigen();
 };
 $('pickTrans').onclick = async () => {
-  try { transDir = await showDirectoryPicker({ id: 'transkripte', mode: 'readwrite' }); await kvSet('transDir', transDir); await ordnerAnzeigen(); await aufraeumen(); } catch {}
+  if (!window.showDirectoryPicker) return ordnerFehler({ name: 'Browser', message: 'bitte Edge oder Chrome öffnen (nicht im Claude-Fenster)' }, $('transName'));
+  let h; try { h = await showDirectoryPicker({ id: 'transkripte', mode: 'readwrite' }); } catch (e) { return ordnerFehler(e, $('transName')); }
+  transDir = h; try { await kvSet('transDir', h); } catch {} await ordnerAnzeigen(); await aufraeumen();
 };
 $('renew').onclick = async () => { await erlaubt(projDir, true); await erlaubt(transDir, true); await ordnerAnzeigen(); await aufraeumen(); };
 
