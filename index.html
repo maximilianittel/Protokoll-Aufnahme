@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Protokoll-Aufnahme</title>
+<meta name="description" content="Besprechung mitschneiden, lokal verschriften und an das Bauteam zum Protokollieren übergeben.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232F3A4B'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23E2483A'/%3E%3C/svg%3E">
+<style>
+:root{--anth:#2F3A4B;--red:#E2483A;--grey:#8A929B;--line:#D5DBE3;--bg:#F4F6F8;--card:#fff;--text:#1F2630;--soft:#5B6470;--ok:#2E8B57;--warn:#C77700;--yel:#FFF6C2}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--anth:#C9D2DE;--line:#3A4452;--bg:#161B22;--card:#1F2630;--text:#E6EAF0;--soft:#A3ACB8;--yel:#4A4320}}
+:root[data-theme="dark"]{--anth:#C9D2DE;--line:#3A4452;--bg:#161B22;--card:#1F2630;--text:#E6EAF0;--soft:#A3ACB8;--yel:#4A4320}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}
+header{background:#2F3A4B;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px}
+header .dot{width:14px;height:14px;border-radius:50%;background:var(--red);box-shadow:0 0 0 4px rgba(226,72,58,.25)}
+header h1{font-size:17px;margin:0;font-weight:600;letter-spacing:.3px}
+header small{opacity:.7;margin-left:auto;font-size:12px}
+main{max-width:860px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.card h2{font-size:14px;text-transform:uppercase;letter-spacing:.8px;margin:0 0 10px;color:var(--anth);display:flex;align-items:center;gap:8px}
+.card h2 .nr{background:var(--anth);color:var(--card);width:22px;height:22px;border-radius:5px;display:inline-grid;place-items:center;font-size:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row>label{flex:1 1 200px}
+label{font-size:12px;color:var(--soft);display:block}
+select,input[type=text],input[type=date]{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--text);font:inherit;margin-top:3px}
+button{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:8px 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--grey)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.prim{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+button.dark{background:#2F3A4B;border-color:#2F3A4B;color:#fff;font-weight:600}
+button.big{padding:12px 22px;font-size:16px}
+.hint{font-size:13px;color:var(--soft);margin:6px 0 0}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.err{color:var(--red)}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;border:1px solid var(--line);color:var(--soft)}
+.pill.live{border-color:var(--red);color:var(--red)}
+.meter{height:8px;border-radius:4px;background:var(--line);overflow:hidden;flex:1 1 120px}
+.meter i{display:block;height:100%;width:0;background:var(--ok);transition:width .1s}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;width:0;background:var(--anth)}
+#text{white-space:pre-wrap;font-size:14px;max-height:340px;overflow:auto;background:var(--bg);border-radius:8px;padding:10px;border:1px solid var(--line);min-height:80px}
+#text .ts{color:var(--grey);font-size:12px}
+.big-time{font-size:28px;font-variant-numeric:tabular-nums;font-weight:600;color:var(--anth)}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:var(--text)}
+.check input{margin-top:3px}
+details summary{cursor:pointer;color:var(--soft);font-size:13px}
+.muted{color:var(--soft);font-size:13px}
+.done{background:var(--yel);border-radius:8px;padding:10px}
+.hidden{display:none!important}
+@media (max-width:560px){header small{display:none}.big-time{font-size:22px}}
+</style>
+</head>
+<body>
+<header><span class="dot"></span><h1>Protokoll-Aufnahme</h1><small>Ton und Text bleiben auf diesem Rechner</small></header>
+<main>
+
+<div id="browserWarn" class="card hidden"><b class="err">Bitte Microsoft Edge oder Google Chrome verwenden.</b>
+<p class="hint">Dieser Browser kann nicht in Ordner schreiben oder den Systemton mitschneiden.</p></div>
+
+<div id="recover" class="card hidden"><h2>Unterbrochene Aufnahme</h2>
+<p id="recoverText" class="muted"></p>
+<div class="row"><button id="recoverBtn" class="dark">Fertig verschriften</button><button id="recoverDrop">Verwerfen</button></div></div>
+
+<section class="card" id="setup">
+<h2><span class="nr">1</span>Ordner verbinden <span id="setupState" class="pill">einmalig</span></h2>
+<div class="row">
+ <button id="pickProj">Projekte-Ordner wählen</button><span id="projName" class="muted">nicht verbunden</span>
+</div>
+<div class="row" style="margin-top:8px">
+ <button id="pickTrans">Transkripte-Ordner wählen</button><span id="transName" class="muted">nicht verbunden</span>
+</div>
+<button id="renew" class="dark hidden" style="margin-top:10px">Zugriff auf Ordner bestätigen</button>
+<p class="hint">Projekte: z. B. <b>G:\Meine Ablage\Projekte</b> &nbsp;·&nbsp; Transkripte: <b>G:\Meine Ablage\…\Protokolle\Transkripte</b>.
+Der Browser merkt sich die Ordner; ab und zu fragt er kurz nach der Bestätigung.</p>
+</section>
+
+<section class="card">
+<h2><span class="nr">2</span>Besprechung</h2>
+<div class="row">
+ <label>Projekt<select id="selProj"></select></label>
+ <label>Besprechung<select id="selReihe"></select></label>
+ <label style="flex:0 1 110px">Nr.<input id="nr" type="text" inputmode="numeric" placeholder="001"></label>
+</div>
+<div id="neuFelder" class="row hidden" style="margin-top:8px">
+ <label>Projekt (neu oder Kürzel)<input id="neuProj" type="text" placeholder="z. B. Gäubahn Tunnel"></label>
+ <label>Besprechung / Titel<input id="neuReihe" type="text" placeholder="z. B. Planungsbesprechung oder Planvorstellung Bahnsteig"></label>
+</div>
+<div class="row" style="margin-top:8px">
+ <label style="flex:0 1 170px">Datum<input id="datum" type="date"></label>
+ <span id="nrHint" class="hint"></span>
+</div>
+</section>
+
+<section class="card">
+<h2><span class="nr">3</span>Aufnahme <span id="liveState" class="pill">bereit</span></h2>
+<div class="row" style="gap:18px">
+ <label class="check"><input type="checkbox" id="useSys"> <span><b>Online-Besprechung</b> – auch den Ton aus Lautsprecher/Kopfhörer mitschneiden<br><span class="muted">Beim Start »Gesamten Bildschirm« wählen und <b>»Systemaudio freigeben«</b> anhaken.</span></span></label>
+</div>
+<label class="check" style="margin-top:10px"><input type="checkbox" id="announced"> <span>Die Aufnahme wurde angekündigt, alle Teilnehmenden sind einverstanden.</span></label>
+<div class="row" style="margin-top:14px">
+ <button id="start" class="prim big">● Aufnahme starten</button>
+ <button id="stop" class="dark big" disabled>■ Stopp</button>
+ <span class="big-time" id="time">00:00</span>
+</div>
+<div class="row" style="margin-top:10px">
+ <span class="muted" style="width:92px">Mikrofon</span><div class="meter"><i id="mMic"></i></div>
+ <span class="muted" style="width:92px">Systemton</span><div class="meter"><i id="mSys"></i></div>
+</div>
+<p id="recHint" class="hint"></p>
+<div id="text" aria-live="polite"><span class="muted">Hier erscheint der Text, sobald die ersten 30 Sekunden verschriftet sind.</span></div>
+</section>
+
+<section class="card hidden" id="result">
+<h2><span class="nr">4</span>Übergabe an das Bauteam</h2>
+<div id="resultBox" class="done"></div>
+<div class="row" style="margin-top:12px">
+ <button id="protokollieren" class="prim big">Protokollieren</button>
+ <button id="copy">Text kopieren</button>
+</div>
+<p class="hint">»Protokollieren« öffnet Claude mit der fertigen Anweisung – nur noch Enter drücken. Das Bauteam holt sich das Transkript selbst aus dem Ordner.</p>
+</section>
+
+<section class="card">
+<h2>Spracherkennung &amp; Daten</h2>
+<div class="row">
+ <label>Qualität<select id="selModel">
+  <option value="auto">Automatisch (empfohlen)</option>
+  <option value="turbo">Hoch – Whisper large-v3-turbo (braucht WebGPU, ca. 1 GB)</option>
+  <option value="small">Mittel – Whisper small (ca. 250 MB)</option>
+  <option value="base">Schnell – Whisper base (ca. 80 MB)</option>
+ </select></label>
+ <button id="preload" style="align-self:flex-end">Modell jetzt laden</button>
+</div>
+<p id="modelState" class="hint">Noch nicht geladen. Tipp: einmal vor der ersten Besprechung laden.</p>
+<div class="bar"><i id="modelBar"></i></div>
+<details style="margin-top:12px"><summary>Speicher &amp; Löschung</summary>
+<p class="muted">Tonaufnahme und Text liegen nur im Speicher dieses Browsers und im Transkripte-Ordner. Beides wird <b>5 Tage</b> nach der Aufnahme beim nächsten Öffnen dieser Seite <b>endgültig gelöscht</b>. Das Sprachmodell enthält keine Projektdaten und bleibt gespeichert.</p>
+<p id="storeInfo" class="muted"></p>
+<div class="row"><button id="wipe">Alle Aufnahmen jetzt löschen</button><button id="dropModel">Sprachmodell entfernen</button></div>
+</details>
+</section>
+<p class="muted" style="text-align:center">Protokoll-Aufnahme · Kansoka · Version 1.0</p>
+</main>
+
+<script type="module">
+// ---------------------------------------------------------------- Grundwerte
+const HALTEN_TAGE = 5;
+const ABSCHNITT_S = 30;            // Länge eines Verschriftungs-Abschnitts
+const NACHHOL_GRENZE = 3;          // ab so vielen wartenden Abschnitten: nur noch aufnehmen, nach Stopp nachholen
+const SR = 16000;
+const MODELLE = {
+  turbo: { id: 'onnx-community/whisper-large-v3-turbo', geraet: 'webgpu', dtype: { encoder_model: 'fp16', decoder_model_merged: 'q4' }, name: 'Whisper large-v3-turbo' },
+  small: { id: 'Xenova/whisper-small', geraet: 'wasm', dtype: 'q8', name: 'Whisper small' },
+  base:  { id: 'Xenova/whisper-base',  geraet: 'wasm', dtype: 'q8', name: 'Whisper base' },
+};
+const $ = (id) => document.getElementById(id);
+const pad = (n, l = 2) => String(n).padStart(l, '0');
+const mmss = (s) => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = Math.floor(s % 60); return (h ? h + ':' : '') + pad(m) + ':' + pad(x); };
+const deDatum = (d) => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+const uhr = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const sicher = (s) => (s || '').trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '_');
+
+if (!window.showDirectoryPicker) $('browserWarn').classList.remove('hidden');
+
+// ---------------------------------------------------------------- IndexedDB
+const db = await new Promise((ok, err) => {
+  const r = indexedDB.open('protokoll-aufnahme', 1);
+  r.onupgradeneeded = () => {
+    const d = r.result;
+    d.createObjectStore('kv');
+    d.createObjectStore('sitzungen', { keyPath: 'id' });
+    d.createObjectStore('pcm');      // Schlüssel: `${sitzung}:${i}` -> Int16Array
+    d.createObjectStore('ton');      // Schlüssel: `${sitzung}:${i}` -> Blob (Sicherung)
+  };
+  r.onsuccess = () => ok(r.result); r.onerror = () => err(r.error);
+});
+function tx(store, mode, fn) {
+  return new Promise((ok, err) => {
+    const t = db.transaction(store, mode); const s = t.objectStore(store);
+    let res; const r = fn(s); if (r) r.onsuccess = () => { res = r.result; };
+    t.oncomplete = () => ok(res); t.onerror = () => err(t.error);
+  });
+}
+const kvGet = (k) => tx('kv', 'readonly', s => s.get(k));
+const kvSet = (k, v) => tx('kv', 'readwrite', s => s.put(v, k));
+const put = (st, v, k) => tx(st, 'readwrite', s => k === undefined ? s.put(v) : s.put(v, k));
+const get = (st, k) => tx(st, 'readonly', s => s.get(k));
+const del = (st, k) => tx(st, 'readwrite', s => s.delete(k));
+const alle = (st) => tx(st, 'readonly', s => s.getAll());
+const schluessel = (st) => tx(st, 'readonly', s => s.getAllKeys());
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
+
+// ---------------------------------------------------------------- Ordner
+let projDir = await kvGet('projDir'), transDir = await kvGet('transDir');
+async function erlaubt(h, fragen) {
+  if (!h) return false;
+  const o = { mode: 'readwrite' };
+  if ((await h.queryPermission(o)) === 'granted') return true;
+  return fragen ? (await h.requestPermission(o)) === 'granted' : false;
+}
+async function ordnerAnzeigen() {
+  const p = await erlaubt(projDir), t = await erlaubt(transDir);
+  $('projName').innerHTML = projDir ? `<b>${projDir.name}</b> ${p ? '<span class="ok">✓</span>' : '<span class="warn">(bestätigen)</span>'}` : 'nicht verbunden';
+  $('transName').innerHTML = transDir ? `<b>${transDir.name}</b> ${t ? '<span class="ok">✓</span>' : '<span class="warn">(bestätigen)</span>'}` : 'nicht verbunden';
+  $('renew').classList.toggle('hidden', !((projDir && !p) || (transDir && !t)));
+  $('setupState').textContent = p && t ? 'verbunden' : 'einmalig';
+  $('setupState').className = 'pill' + (p && t ? ' ok' : '');
+  if (p) await projekteLaden(); else listeFuellen([]);
+}
+$('pickProj').onclick = async () => {
+  try { projDir = await showDirectoryPicker({ id: 'projekte', mode: 'readwrite' }); await kvSet('projDir', projDir); await ordnerAnzeigen(); } catch {}
+};
+$('pickTrans').onclick = async () => {
+  try { transDir = await showDirectoryPicker({ id: 'transkripte', mode: 'readwrite' }); await kvSet('transDir', transDir); await ordnerAnzeigen(); await aufraeumen(); } catch {}
+};
+$('renew').onclick = async () => { await erlaubt(projDir, true); await erlaubt(transDir, true); await ordnerAnzeigen(); await aufraeumen(); };
+
+// ---------------------------------------------------------------- Projekt / Besprechung / Nummer
+const NEU = '__neu', EINZEL = '__einzel';
+let projekte = {};   // name -> handle
+async function unterordner(h) {
+  const out = [];
+  for await (const [n, e] of h.entries()) if (e.kind === 'directory' && !n.startsWith('_') && !n.startsWith('.')) out.push([n, e]);
+  return out.sort((a, b) => a[0].localeCompare(b[0], 'de'));
+}
+async function projekteLaden() {
+  projekte = {};
+  try { for (const [n, e] of await unterordner(projDir)) projekte[n] = e; } catch {}
+  listeFuellen(Object.keys(projekte));
+}
+function listeFuellen(namen) {
+  const alt = $('selProj').value;
+  $('selProj').innerHTML = namen.map(n => `<option>${n}</option>`).join('') + `<option value="${NEU}">＋ Neues Projekt …</option>`;
+  if (namen.includes(alt)) $('selProj').value = alt;
+  reihenLaden();
+}
+async function protokollOrdner(projH) {
+  for (const n of ['Protokolle', 'protokolle']) { try { return await projH.getDirectoryHandle(n); } catch {} }
+  return null;
+}
+async function reihenLaden() {
+  const p = $('selProj').value;
+  let reihen = [];
+  if (p !== NEU && projekte[p]) { const pr = await protokollOrdner(projekte[p]); if (pr) reihen = (await unterordner(pr)).map(x => x[0]); }
+  $('selReihe').innerHTML = reihen.map(n => `<option>${n}</option>`).join('') +
+    `<option value="${NEU}">＋ Neue Besprechungsreihe …</option><option value="${EINZEL}">Einzelbesprechung (ohne Reihe)</option>`;
+  const gemerkt = localStorage.getItem('reihe:' + p);
+  if (gemerkt && [...$('selReihe').options].some(o => o.value === gemerkt)) $('selReihe').value = gemerkt;
+  await nummerVorschlagen();
+}
+async function nummerVorschlagen() {
+  const p = $('selProj').value, r = $('selReihe').value;
+  const neu = p === NEU || r === NEU || r === EINZEL;
+  $('neuFelder').classList.toggle('hidden', !neu);
+  $('neuProj').parentElement.classList.toggle('hidden', p !== NEU);
+  $('neuReihe').placeholder = r === EINZEL ? 'Titel, z. B. Planvorstellung Bahnsteig' : 'z. B. Planungsbesprechung';
+  $('neuReihe').parentElement.classList.toggle('hidden', !(r === NEU || r === EINZEL || p === NEU));
+  if (neu) { $('nr').value = '001'; $('nrHint').textContent = 'Das Bauteam legt Ordner und Register an.'; return; }
+  try {
+    const rh = await (await protokollOrdner(projekte[p])).getDirectoryHandle(r);
+    const nummern = {};
+    for await (const [n, e] of rh.entries()) {
+      const m = e.kind === 'file' && n.match(/_(\d{3})_(Entwurf|Final|Endfassung)/i);
+      if (m) (nummern[m[1]] ||= new Set()).add(m[2].toLowerCase());
+    }
+    const ks = Object.keys(nummern).sort();
+    let vorschlag = '001', hinweis = 'Noch kein Protokoll in diesem Ordner.';
+    if (ks.length) {
+      const offen = ks.filter(k => nummern[k].has('entwurf') && !nummern[k].has('final'));
+      if (offen.length) { vorschlag = offen[offen.length - 1]; hinweis = `Entwurf Nr. ${vorschlag} liegt vor – wird befüllt.`; }
+      else { vorschlag = pad(+ks[ks.length - 1] + 1, 3); hinweis = `Letztes Protokoll: Nr. ${ks[ks.length - 1]}.`; }
+    }
+    $('nr').value = vorschlag; $('nrHint').textContent = hinweis;
+  } catch { $('nr').value = '001'; $('nrHint').textContent = ''; }
+}
+$('selProj').onchange = reihenLaden;
+$('selReihe').onchange = () => { localStorage.setItem('reihe:' + $('selProj').value, $('selReihe').value); nummerVorschlagen(); };
+$('datum').valueAsDate = new Date();
+
+function metaLesen() {
+  const p = $('selProj').value, r = $('selReihe').value;
+  const projekt = p === NEU ? $('neuProj').value.trim() : p;
+  const einzel = r === EINZEL;
+  const reihe = (r === NEU || einzel) ? $('neuReihe').value.trim() : r;
+  const d = $('datum').valueAsDate || new Date();
+  return { projekt, reihe, einzel, nr: pad(parseInt($('nr').value || '1', 10) || 1, 3),
+           neuProjekt: p === NEU, neueReihe: r === NEU || einzel, datum: deDatum(d), datumIso: d.toISOString().slice(0, 10) };
+}
+
+// ---------------------------------------------------------------- Spracherkennung (Worker)
+const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+let modellBereit = false, modellLaeuft = null, modellWahl = null;
+const warten = new Map();
+worker.onmessage = (e) => {
+  const m = e.data;
+  if (m.typ === 'fortschritt') {
+    const p = m.gesamt ? m.geladen / m.gesamt : 0;
+    $('modelBar').style.width = (p * 100).toFixed(1) + '%';
+    $('modelState').textContent = `Lade ${modellWahl.name} … ${(m.geladen / 1e6).toFixed(0)} von ${(m.gesamt / 1e6).toFixed(0)} MB (nur beim ersten Mal)`;
+  } else if (m.typ === 'bereit') {
+    modellBereit = true; $('modelBar').style.width = '100%';
+    $('modelState').innerHTML = `<span class="ok">✓</span> ${modellWahl.name} bereit (${modellWahl.geraet === 'webgpu' ? 'Grafikkarte' : 'Prozessor'})`;
+    modellLaeuft && modellLaeuft.ok();
+  } else if (m.typ === 'ergebnis' || m.typ === 'fehler') {
+    const w = warten.get(m.id); warten.delete(m.id);
+    if (m.typ === 'fehler' && m.id === undefined) { modellLaeuft && modellLaeuft.err(new Error(m.meldung)); return; }
+    w && (m.typ === 'ergebnis' ? w.ok(m) : w.err(new Error(m.meldung)));
+  }
+};
+async function webgpuF16() {
+  try { const a = await navigator.gpu?.requestAdapter(); return !!a && a.features.has('shader-f16'); } catch { return false; }
+}
+async function modellWaehlen() {
+  const w = $('selModel').value;
+  if (w !== 'auto') return MODELLE[w];
+  if (await webgpuF16()) return MODELLE.turbo;
+  return (navigator.hardwareConcurrency || 4) >= 8 ? MODELLE.small : MODELLE.base;
+}
+let ladeVersprechen = null;
+function modellLaden() {
+  if (ladeVersprechen) return ladeVersprechen;
+  ladeVersprechen = (async () => {
+    const wahl = await modellWaehlen();
+    if (modellBereit && modellWahl && wahl.id === modellWahl.id) return;
+    modellWahl = wahl; modellBereit = false;
+    $('modelState').textContent = `Lade ${wahl.name} …`;
+    await new Promise((ok, err) => { modellLaeuft = { ok, err }; worker.postMessage({ typ: 'laden', modell: wahl.id, geraet: wahl.geraet, dtype: wahl.dtype }); });
+  })();
+  ladeVersprechen.finally(() => { ladeVersprechen = null; }).catch(() => {});
+  return ladeVersprechen;
+}
+let auftragNr = 0;
+function verschriften(audio) {
+  const id = ++auftragNr;
+  return new Promise((ok, err) => { warten.set(id, { ok, err }); worker.postMessage({ typ: 'text', id, audio }, [audio.buffer]); });
+}
+$('preload').onclick = async () => {
+  $('preload').disabled = true;
+  try { await modellLaden(); } catch (e) {
+    $('modelState').innerHTML = `<span class="err">Laden fehlgeschlagen:</span> ${e.message}. Ggf. »Mittel« oder »Schnell« wählen.`;
+  }
+  $('preload').disabled = false;
+};
+$('selModel').onchange = () => { modellBereit = false; $('modelBar').style.width = '0'; $('modelState').textContent = 'Noch nicht geladen.'; };
+
+// ---------------------------------------------------------------- Aufnahme
+let sitzung = null, ctx = null, streams = [], recorder = null, tonTeil = 0;
+let puffer = [], pufferLaenge = 0, abschnittNr = 0, startZeit = 0, uhrTimer = null;
+let schlange = [], arbeitet = false, nachholen = false, aufnahmeLaeuft = false;
+
+const WORKLET = `class Rec extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(4096);this.n=0}
+process(i){const c=i[0]&&i[0][0];if(c){for(let k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===4096){this.port.postMessage(this.b.slice(0));this.n=0}}}return true}}
+registerProcessor('rec',Rec);`;
+
+function pegel(analyser, el) {
+  const d = new Float32Array(analyser.fftSize);
+  const tick = () => { if (!aufnahmeLaeuft) { el.style.width = '0'; return; }
+    analyser.getFloatTimeDomainData(d); let s = 0; for (const v of d) s += v * v;
+    el.style.width = Math.min(100, Math.sqrt(s / d.length) * 400) + '%'; requestAnimationFrame(tick); };
+  tick();
+}
+function herunterrechnen(x, von) {
+  if (von === SR) return x;
+  const f = von / SR, n = Math.floor(x.length / f), y = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const a = Math.floor(i * f), b = Math.min(x.length, Math.floor((i + 1) * f)); let s = 0; for (let k = a; k < b; k++) s += x[k]; y[i] = s / (b - a || 1); }
+  return y;
+}
+function zusammen(teile, laenge) { const y = new Float32Array(laenge); let o = 0; for (const t of teile) { y.set(t, o); o += t.length; } return y; }
+function leiseStelle(x) {   // ruhigste 100-ms-Stelle in den letzten 3 s -> dort schneiden
+  const fen = SR / 10, von = Math.max(0, x.length - 3 * SR);
+  let best = x.length, min = Infinity;
+  for (let i = von; i + fen <= x.length; i += fen / 2) { let s = 0; for (let k = i; k < i + fen; k++) s += x[k] * x[k]; if (s < min) { min = s; best = i + fen / 2; } }
+  return Math.floor(best);
+}
+const zuInt16 = (x) => { const y = new Int16Array(x.length); for (let i = 0; i < x.length; i++) y[i] = Math.max(-1, Math.min(1, x[i])) * 32767; return y; };
+const zuFloat = (y) => { const x = new Float32Array(y.length); for (let i = 0; i < y.length; i++) x[i] = y[i] / 32767; return x; };
+const lautstaerke = (x) => { let s = 0; for (let i = 0; i < x.length; i += 4) s += x[i] * x[i]; return Math.sqrt(s / (x.length / 4)); };
+
+async function abschnittAbschliessen(rest) {
+  if (!pufferLaenge) return;
+  let x = zusammen(puffer, pufferLaenge), schnitt = x.length;
+  if (!rest && x.length > SR * (ABSCHNITT_S - 2)) schnitt = leiseStelle(x);
+  const teil = x.slice(0, schnitt), uebrig = x.slice(schnitt);
+  puffer = uebrig.length ? [uebrig] : []; pufferLaenge = uebrig.length;
+  const i = abschnittNr++;
+  const start = sitzung.versatz; sitzung.versatz += teil.length / SR;
+  sitzung.abschnitte.push({ i, start, text: null });
+  await put('pcm', zuInt16(teil), `${sitzung.id}:${i}`);
+  await put('sitzungen', sitzung);
+  schlange.push(i); pruefeNachholen(); abarbeiten();
+}
+function pruefeNachholen() {
+  if (aufnahmeLaeuft && !nachholen && schlange.length >= NACHHOL_GRENZE) {
+    nachholen = true;
+    $('recHint').innerHTML = '<span class="warn">Der Rechner kommt nicht hinterher – die Aufnahme läuft weiter, das Verschriften wird nach dem Stopp nachgeholt.</span>';
+  }
+}
+async function abarbeiten() {
+  if (arbeitet) return;
+  if (nachholen && aufnahmeLaeuft) return;
+  arbeitet = true;
+  try {
+    while (schlange.length && !(nachholen && aufnahmeLaeuft)) {
+      const i = schlange[0];
+      const roh = await get('pcm', `${sitzung.id}:${i}`);
+      const a = sitzung.abschnitte.find(x => x.i === i);
+      let text = '';
+      if (roh) {
+        const x = zuFloat(roh);
+        if (lautstaerke(x) > 0.004) {
+          if (!modellBereit) await modellLaden();
+          text = (await verschriften(x)).text;
+        }
+      }
+      a.text = text; schlange.shift();
+      await del('pcm', `${sitzung.id}:${i}`);
+      await put('sitzungen', sitzung);
+      textAnzeigen(); statusAnzeigen();
+    }
+  } catch (e) {
+    $('recHint').innerHTML = `<span class="err">Spracherkennung gestoppt: ${e.message}</span> – Ton ist gesichert; unter »Spracherkennung« ein anderes Modell wählen und neu laden.`;
+  }
+  arbeitet = false;
+  if (!aufnahmeLaeuft && !schlange.length && sitzung && sitzung.status === 'verschriften') await abschliessen();
+}
+function textAnzeigen() {
+  const t = sitzung.abschnitte.filter(a => a.text).map(a => `<span class="ts">[${mmss(a.start)}]</span> ${a.text.replace(/</g, '&lt;')}`);
+  $('text').innerHTML = t.length ? t.join('\n') : '<span class="muted">Noch kein Text …</span>';
+  $('text').scrollTop = $('text').scrollHeight;
+}
+function statusAnzeigen() {
+  const offen = schlange.length;
+  if (aufnahmeLaeuft) {
+    $('liveState').textContent = nachholen ? `Aufnahme · ${offen} Abschnitte warten` : 'Aufnahme läuft · live';
+    $('liveState').className = 'pill live';
+  } else if (offen) {
+    $('liveState').textContent = `Verschriften … noch ${offen} Abschnitt${offen > 1 ? 'e' : ''}`; $('liveState').className = 'pill live';
+  }
+}
+
+$('start').onclick = async () => {
+  if (!$('announced').checked) { $('recHint').innerHTML = '<span class="err">Bitte zuerst bestätigen, dass die Aufnahme angekündigt wurde.</span>'; return; }
+  const meta = metaLesen();
+  if (!meta.projekt || !meta.reihe) { $('recHint').innerHTML = '<span class="err">Bitte Projekt und Besprechung angeben.</span>'; return; }
+  $('recHint').textContent = '';
+  if (!transDir) {
+    $('recHint').innerHTML = '<span class="warn">Transkripte-Ordner nicht verbunden – das Transkript wird am Ende per Zwischenablage übergeben.</span>';
+  }
+  try {
+    const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    streams = [mic];
+    let sys = null;
+    if ($('useSys').checked) {
+      try {
+        sys = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+          systemAudio: 'include', selfBrowserSurface: 'exclude', surfaceSwitching: 'include' });
+        streams.push(sys);
+        if (!sys.getAudioTracks().length) $('recHint').innerHTML = '<span class="warn">Kein Systemton – beim Teilen »Systemaudio freigeben« anhaken (Stopp, neu starten). Mikrofon läuft.</span>';
+      } catch { $('recHint').innerHTML = '<span class="warn">Bildschirm nicht geteilt – es läuft nur das Mikrofon.</span>'; }
+    }
+    ctx = new AudioContext();
+    const mod = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
+    await ctx.audioWorklet.addModule(mod);
+    const summe = ctx.createGain();
+    const ziel = ctx.createMediaStreamDestination();
+    const quelle = (s, el) => { const n = ctx.createMediaStreamSource(s); const an = ctx.createAnalyser(); an.fftSize = 1024; n.connect(an); n.connect(summe); return [an, el]; };
+    const pegelListe = [quelle(mic, $('mMic'))];
+    if (sys && sys.getAudioTracks().length) pegelListe.push(quelle(new MediaStream(sys.getAudioTracks()), $('mSys')));
+    const rec = new AudioWorkletNode(ctx, 'rec');
+    summe.connect(rec); summe.connect(ziel);
+    const stumm = ctx.createGain(); stumm.gain.value = 0; rec.connect(stumm); stumm.connect(ctx.destination);
+    const rate = ctx.sampleRate;
+    rec.port.onmessage = (e) => {
+      const y = herunterrechnen(e.data, rate); puffer.push(y); pufferLaenge += y.length;
+      if (pufferLaenge >= SR * ABSCHNITT_S) abschnittAbschliessen(false);
+    };
+    // Sicherung der Tonspur (Opus), in Teilen alle 10 s
+    recorder = new MediaRecorder(ziel.stream, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 48000 });
+    tonTeil = 0;
+    recorder.ondataavailable = (e) => { if (e.data.size && sitzung) put('ton', e.data, `${sitzung.id}:${pad(tonTeil++, 5)}`); };
+    // Sitzung anlegen
+    const jetzt = new Date();
+    sitzung = { id: 's' + jetzt.getTime(), erstellt: jetzt.getTime(), meta, beginn: uhr(jetzt), ende: '', quellen: sys && sys.getAudioTracks().length ? 'Mikrofon + Systemton' : 'Mikrofon',
+                abschnitte: [], versatz: 0, status: 'aufnahme', datei: '' };
+    await put('sitzungen', sitzung);
+    puffer = []; pufferLaenge = 0; abschnittNr = 0; schlange = []; nachholen = false; aufnahmeLaeuft = true;
+    recorder.start(10000);
+    for (const [an, el] of pegelListe) pegel(an, el);
+    startZeit = Date.now();
+    uhrTimer = setInterval(() => { $('time').textContent = mmss((Date.now() - startZeit) / 1000); }, 500);
+    $('start').disabled = true; $('stop').disabled = false; $('result').classList.add('hidden');
+    $('text').innerHTML = '<span class="muted">Aufnahme läuft – der erste Text erscheint nach etwa 30 Sekunden.</span>';
+    statusAnzeigen();
+    for (const t of streams.flatMap(s => s.getTracks())) t.onended = () => { if (aufnahmeLaeuft && t.kind === 'audio') stoppen(); };
+    modellLaden().catch(() => {});
+  } catch (e) {
+    $('recHint').innerHTML = `<span class="err">Start nicht möglich: ${e.message}</span> – Mikrofon im Browser erlauben (Schloss-Symbol links in der Adresszeile).`;
+    streams.forEach(s => s.getTracks().forEach(t => t.stop()));
+  }
+};
+
+async function stoppen() {
+  if (!aufnahmeLaeuft) return;
+  aufnahmeLaeuft = false; clearInterval(uhrTimer);
+  $('stop').disabled = true;
+  try { recorder && recorder.state !== 'inactive' && recorder.stop(); } catch {}
+  streams.forEach(s => s.getTracks().forEach(t => t.stop()));
+  await new Promise(r => setTimeout(r, 300));
+  await abschnittAbschliessen(true);
+  try { await ctx.close(); } catch {}
+  sitzung.ende = uhr(new Date()); sitzung.status = 'verschriften';
+  await put('sitzungen', sitzung);
+  $('recHint').textContent = schlange.length ? 'Aufnahme beendet – der restliche Text wird jetzt verschriftet. Fenster bitte offen lassen.' : '';
+  statusAnzeigen();
+  nachholen = false; abarbeiten();
+}
+$('stop').onclick = stoppen;
+
+// ---------------------------------------------------------------- Abschluss & Übergabe
+function transkriptText(s) {
+  const m = s.meta;
+  const loeschen = new Date(s.erstellt + HALTEN_TAGE * 864e5);
+  const kopf = [
+    `# Transkript – ${m.projekt} · ${m.reihe}${m.einzel ? '' : ' · Nr. ' + m.nr}`,
+    '', `- Projekt: ${m.projekt}${m.neuProjekt ? ' (NEU – Struktur anlegen)' : ''}`,
+    `- Besprechung: ${m.reihe}${m.einzel ? ' (Einzelbesprechung)' : ''}${m.neueReihe && !m.einzel ? ' (NEUE Reihe – anlegen)' : ''}`,
+    `- Nr.: ${m.nr}`, `- Datum: ${m.datum}, ${s.beginn}–${s.ende} Uhr`, `- Quelle: ${s.quellen}`,
+    `- Spracherkennung: ${modellWahl ? modellWahl.name : '–'} (lokal, ohne Sprechertrennung)`,
+    `- Aufnahme angekündigt: ja`, `- Automatische Löschung: ${deDatum(loeschen)}`, '', '## Text', '',
+  ];
+  const zeilen = s.abschnitte.filter(a => a.text).map(a => `[${mmss(a.start)}] ${a.text}`);
+  return kopf.join('\n') + (zeilen.join('\n') || '(kein Text erkannt)') + '\n';
+}
+function dateiName(s) {
+  const m = s.meta;
+  return `${m.datumIso}_${sicher(m.projekt)}_${sicher(m.reihe)}${m.einzel ? '' : '_' + m.nr}_Transkript_${s.beginn.replace(':', '')}.md`;
+}
+async function speichernImOrdner(fragen) {
+  if (!transDir || !(await erlaubt(transDir, fragen))) return false;
+  try {
+    const fh = await transDir.getFileHandle(dateiName(sitzung), { create: true });
+    const w = await fh.createWritable(); await w.write(transkriptText(sitzung)); await w.close();
+    sitzung.datei = dateiName(sitzung); await put('sitzungen', sitzung); return true;
+  } catch (e) { $('recHint').innerHTML = `<span class="err">Speichern im Transkripte-Ordner fehlgeschlagen: ${e.message}</span>`; return false; }
+}
+function ergebnisAnzeigen() {
+  const n = sitzung.abschnitte.filter(a => a.text).length;
+  const loesch = deDatum(new Date(sitzung.erstellt + HALTEN_TAGE * 864e5));
+  $('resultBox').innerHTML = sitzung.datei
+    ? `<b>✓ Transkript gespeichert:</b> ${sitzung.datei}<br><span class="muted">${n} Abschnitte · ${sitzung.beginn}–${sitzung.ende} Uhr · wird am ${loesch} automatisch gelöscht</span>`
+    : (transDir ? `<b>Transkript fertig.</b> <span class="muted">Es wird beim Klick auf »Protokollieren« im Transkripte-Ordner gespeichert (Browser fragt ggf. kurz nach).</span>`
+                : `<b class="warn">Kein Transkripte-Ordner verbunden.</b> <span class="muted">»Protokollieren« kopiert das Transkript in die Zwischenablage – in Claude einmal Strg + V.</span>`);
+}
+async function abschliessen() {
+  sitzung.status = 'fertig';
+  await put('sitzungen', sitzung);
+  await speichernImOrdner(false);
+  $('liveState').textContent = 'fertig'; $('liveState').className = 'pill ok';
+  $('recHint').textContent = '';
+  ergebnisAnzeigen();
+  $('result').classList.remove('hidden');
+  $('start').disabled = false;
+  $('recover').classList.add('hidden');
+}
+function anweisung(s, datei) {
+  const m = s.meta;
+  const was = m.einzel ? `Einzelbesprechung »${m.reihe}«` : `${m.reihe} Nr. ${m.nr}`;
+  const neu = [m.neuProjekt ? 'Projekt ist neu – Struktur anlegen.' : '', m.neueReihe && !m.einzel ? 'Besprechungsreihe ist neu – anlegen.' : ''].filter(Boolean).join(' ');
+  return datei
+    ? `/protokoll-bau Bauteam, protokollieren: ${m.projekt} – ${was} vom ${m.datum} aus dem Transkript »${datei}« im Drive-Ordner Protokolle/Transkripte. ${neu}`.trim()
+    : `/protokoll-bau Bauteam, protokollieren: ${m.projekt} – ${was} vom ${m.datum}. ${neu} Transkript folgt:\n\n`;
+}
+$('protokollieren').onclick = async () => {
+  const datei = sitzung.datei || (transDir ? dateiName(sitzung) : '');
+  window.open('https://claude.ai/new?q=' + encodeURIComponent(anweisung(sitzung, datei)), '_blank');
+  if (!sitzung.datei) {
+    const ok = transDir && await speichernImOrdner(true);
+    if (!ok) { try { await navigator.clipboard.writeText(transkriptText(sitzung)); } catch {} }
+    ergebnisAnzeigen();
+  }
+};
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(transkriptText(sitzung)); $('copy').textContent = 'Kopiert ✓'; setTimeout(() => $('copy').textContent = 'Text kopieren', 1500); } catch {} };
+
+// ---------------------------------------------------------------- Löschen nach 5 Tagen
+async function sitzungLoeschen(id) {
+  for (const k of await schluessel('pcm')) if (String(k).startsWith(id + ':')) await del('pcm', k);
+  for (const k of await schluessel('ton')) if (String(k).startsWith(id + ':')) await del('ton', k);
+  await del('sitzungen', id);
+}
+async function aufraeumen(alles = false) {
+  const grenze = Date.now() - HALTEN_TAGE * 864e5;
+  for (const s of await alle('sitzungen')) if (alles || s.erstellt < grenze) await sitzungLoeschen(s.id);
+  if (await erlaubt(transDir)) {
+    try {
+      const weg = [];
+      for await (const [n, e] of transDir.entries()) {
+        if (e.kind === 'file' && /_Transkript.*\.md$/i.test(n)) { const f = await e.getFile(); if (alles || f.lastModified < grenze) weg.push(n); }
+      }
+      for (const n of weg) await transDir.removeEntry(n);
+    } catch {}
+  }
+  await speicherAnzeigen();
+}
+async function speicherAnzeigen() {
+  const s = await alle('sitzungen');
+  let t = `${s.length} Aufnahme${s.length === 1 ? '' : 'n'} gespeichert.`;
+  try { const e = await navigator.storage.estimate(); t += ` Belegt insgesamt (inkl. Sprachmodell): ${(e.usage / 1e9).toFixed(2)} GB.`; } catch {}
+  $('storeInfo').textContent = t;
+}
+$('wipe').onclick = async () => { await aufraeumen(true); $('text').innerHTML = '<span class="muted">Alle Aufnahmen gelöscht.</span>'; $('result').classList.add('hidden'); $('recover').classList.add('hidden'); };
+$('dropModel').onclick = async () => { try { for (const k of await caches.keys()) if (/transformers/i.test(k)) await caches.delete(k); } catch {} modellBereit = false; $('modelBar').style.width = '0'; $('modelState').textContent = 'Sprachmodell entfernt.'; speicherAnzeigen(); };
+
+// ---------------------------------------------------------------- Unterbrochene Sitzung wiederaufnehmen
+async function wiederherstellen() {
+  const offen = (await alle('sitzungen')).filter(s => s.status !== 'fertig').sort((a, b) => b.erstellt - a.erstellt)[0];
+  if (!offen) return;
+  const fehlend = offen.abschnitte.filter(a => a.text === null).length;
+  $('recoverText').textContent = `${offen.meta.projekt} · ${offen.meta.reihe} · ${offen.meta.datum}, ab ${offen.beginn} Uhr – ${offen.abschnitte.length} Abschnitte, davon ${fehlend} noch nicht verschriftet.`;
+  $('recover').classList.remove('hidden');
+  $('recoverBtn').onclick = async () => {
+    sitzung = offen; sitzung.status = 'verschriften'; if (!sitzung.ende) sitzung.ende = '?';
+    schlange = sitzung.abschnitte.filter(a => a.text === null).map(a => a.i);
+    $('recover').classList.add('hidden'); textAnzeigen(); statusAnzeigen();
+    if (!schlange.length) await abschliessen(); else abarbeiten();
+  };
+  $('recoverDrop').onclick = async () => { await sitzungLoeschen(offen.id); $('recover').classList.add('hidden'); };
+}
+
+window.addEventListener('beforeunload', (e) => { if (aufnahmeLaeuft || schlange.length) { e.preventDefault(); e.returnValue = ''; } });
+await ordnerAnzeigen();
+await aufraeumen();
+await wiederherstellen();
+</script>
+</body>
+</html>
