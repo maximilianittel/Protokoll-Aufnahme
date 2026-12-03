@@ -99,6 +99,7 @@ Der Browser merkt sich die Ordner; ab und zu fragt er kurz nach der Bestätigung
 <label class="check" style="margin-top:10px"><input type="checkbox" id="announced"> <span>Die Aufnahme wurde angekündigt, alle Teilnehmenden sind einverstanden.</span></label>
 <div class="row" style="margin-top:14px">
  <button id="start" class="prim big">● Aufnahme starten</button>
+ <button id="pause" class="big" disabled>❚❚ Pause</button>
  <button id="stop" class="dark big" disabled>■ Stopp</button>
  <span class="big-time" id="time">00:00</span>
 </div>
@@ -116,7 +117,9 @@ Der Browser merkt sich die Ordner; ab und zu fragt er kurz nach der Bestätigung
 <div class="row" style="margin-top:12px">
  <button id="protokollieren" class="prim big">Protokollieren</button>
  <button id="copy">Text kopieren</button>
+ <button id="weiter">↺ Aufnahme fortsetzen</button>
 </div>
+<p class="hint">Zu früh gestoppt? »Aufnahme fortsetzen« hängt an dieselbe Besprechung an. »Aufnahme starten« oben beginnt eine neue.</p>
 <p class="hint">»Protokollieren« öffnet Claude mit der fertigen Anweisung – nur noch Enter drücken. Das Bauteam holt sich das Transkript selbst aus dem Ordner.</p>
 </section>
 
@@ -139,7 +142,7 @@ Der Browser merkt sich die Ordner; ab und zu fragt er kurz nach der Bestätigung
 <div class="row"><button id="wipe">Alle Aufnahmen jetzt löschen</button><button id="dropModel">Sprachmodell entfernen</button></div>
 </details>
 </section>
-<p class="muted" style="text-align:center">Protokoll-Aufnahme · Kansoka · Version 1.1</p>
+<p class="muted" style="text-align:center">Protokoll-Aufnahme · Kansoka · Version 1.2</p>
 </main>
 
 <script>
@@ -358,7 +361,7 @@ $('selModel').onchange = () => { modellBereit = false; $('modelBar').style.width
 
 // ---------------------------------------------------------------- Aufnahme
 let sitzung = null, ctx = null, streams = [], recorder = null, tonTeil = 0;
-let puffer = [], pufferLaenge = 0, abschnittNr = 0, startZeit = 0, uhrTimer = null;
+let puffer = [], pufferLaenge = 0, abschnittNr = 0, startZeit = 0, uhrTimer = null, laufBasis = 0, pausiert = false;
 let schlange = [], arbeitet = false, nachholen = false, aufnahmeLaeuft = false;
 
 const WORKLET = `class Rec extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(4096);this.n=0}
@@ -410,10 +413,11 @@ function pruefeNachholen() {
 }
 async function abarbeiten() {
   if (arbeitet) return;
-  if (nachholen && aufnahmeLaeuft) return;
+  const bremsen = () => nachholen && aufnahmeLaeuft && !pausiert;
+  if (bremsen()) return;
   arbeitet = true;
   try {
-    while (schlange.length && !(nachholen && aufnahmeLaeuft)) {
+    while (schlange.length && !bremsen()) {
       const i = schlange[0];
       const roh = await get('pcm', `${sitzung.id}:${i}`);
       const a = sitzung.abschnitte.find(x => x.i === i);
@@ -436,14 +440,22 @@ async function abarbeiten() {
   arbeitet = false;
   if (!aufnahmeLaeuft && !schlange.length && sitzung && sitzung.status === 'verschriften') await abschliessen();
 }
+function zeilen(s, html) {
+  const z = s.abschnitte.filter(a => a.text).map(a => [a.start, html ? `<span class="ts">[${mmss(a.start)}]</span> ${a.text.replace(/</g, '&lt;')}` : `[${mmss(a.start)}] ${a.text}`]);
+  for (const p of s.pausen || []) z.push([p.bei - 0.001, html ? `<span class="ts">— Pause ${p.von}–${p.bis || '…'} Uhr —</span>` : `— Pause ${p.von}–${p.bis || '…'} Uhr —`]);
+  return z.sort((a, b) => a[0] - b[0]).map(x => x[1]);
+}
 function textAnzeigen() {
-  const t = sitzung.abschnitte.filter(a => a.text).map(a => `<span class="ts">[${mmss(a.start)}]</span> ${a.text.replace(/</g, '&lt;')}`);
+  const t = zeilen(sitzung, true);
   $('text').innerHTML = t.length ? t.join('\n') : '<span class="muted">Noch kein Text …</span>';
   $('text').scrollTop = $('text').scrollHeight;
 }
 function statusAnzeigen() {
   const offen = schlange.length;
-  if (aufnahmeLaeuft) {
+  if (aufnahmeLaeuft && pausiert) {
+    $('liveState').textContent = offen ? `Pause · verschriftet ${offen} Abschnitt${offen > 1 ? 'e' : ''}` : 'Pause';
+    $('liveState').className = 'pill';
+  } else if (aufnahmeLaeuft) {
     $('liveState').textContent = nachholen ? `Aufnahme · ${offen} Abschnitte warten` : 'Aufnahme läuft · live';
     $('liveState').className = 'pill live';
   } else if (offen) {
@@ -451,9 +463,12 @@ function statusAnzeigen() {
   }
 }
 
-$('start').onclick = async () => {
+$('start').onclick = () => aufnehmen(false);
+$('weiter').onclick = () => aufnehmen(true);
+async function aufnehmen(fortsetzen) {
+  if (fortsetzen && (!sitzung || aufnahmeLaeuft || schlange.length)) return;
   if (!$('announced').checked) { $('recHint').innerHTML = '<span class="err">Bitte zuerst bestätigen, dass die Aufnahme angekündigt wurde.</span>'; return; }
-  const meta = metaLesen();
+  const meta = fortsetzen ? sitzung.meta : metaLesen();
   if (!meta.projekt || !meta.reihe) { $('recHint').innerHTML = '<span class="err">Bitte Projekt und Besprechung angeben.</span>'; return; }
   $('recHint').textContent = '';
   if (!transDir) {
@@ -484,25 +499,38 @@ $('start').onclick = async () => {
     const stumm = ctx.createGain(); stumm.gain.value = 0; rec.connect(stumm); stumm.connect(ctx.destination);
     const rate = ctx.sampleRate;
     rec.port.onmessage = (e) => {
+      if (pausiert) return;
       const y = herunterrechnen(e.data, rate); puffer.push(y); pufferLaenge += y.length;
       if (pufferLaenge >= SR * ABSCHNITT_S) abschnittAbschliessen(false);
     };
     // Sicherung der Tonspur (Opus), in Teilen alle 10 s
     recorder = new MediaRecorder(ziel.stream, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 48000 });
-    tonTeil = 0;
+    if (!fortsetzen) tonTeil = 0;
     recorder.ondataavailable = (e) => { if (e.data.size && sitzung) put('ton', e.data, `${sitzung.id}:${pad(tonTeil++, 5)}`); };
     // Sitzung anlegen
     const jetzt = new Date();
-    sitzung = { id: 's' + jetzt.getTime(), erstellt: jetzt.getTime(), meta, beginn: uhr(jetzt), ende: '', quellen: sys && sys.getAudioTracks().length ? 'Mikrofon + Systemton' : 'Mikrofon',
-                abschnitte: [], versatz: 0, status: 'aufnahme', datei: '' };
+    const quellen = sys && sys.getAudioTracks().length ? 'Mikrofon + Systemton' : 'Mikrofon';
+    if (fortsetzen) {
+      (sitzung.pausen ||= []).push({ von: sitzung.ende, bis: uhr(jetzt), bei: sitzung.versatz });
+      sitzung.status = 'aufnahme'; sitzung.ende = '';
+      if (quellen !== sitzung.quellen) sitzung.quellen = 'Mikrofon (+ teils Systemton)';
+      abschnittNr = Math.max(-1, ...sitzung.abschnitte.map(a => a.i)) + 1;
+      laufBasis = sitzung.versatz;
+    } else {
+      sitzung = { id: 's' + jetzt.getTime(), erstellt: jetzt.getTime(), meta, beginn: uhr(jetzt), ende: '', quellen,
+                  abschnitte: [], pausen: [], versatz: 0, status: 'aufnahme', datei: '' };
+      abschnittNr = 0; laufBasis = 0;
+      $('text').innerHTML = '<span class="muted">Aufnahme läuft – der erste Text erscheint nach etwa 30 Sekunden.</span>';
+    }
     await put('sitzungen', sitzung);
-    puffer = []; pufferLaenge = 0; abschnittNr = 0; schlange = []; nachholen = false; aufnahmeLaeuft = true;
+    puffer = []; pufferLaenge = 0; schlange = []; nachholen = false; pausiert = false; aufnahmeLaeuft = true;
     recorder.start(10000);
     for (const [an, el] of pegelListe) pegel(an, el);
     startZeit = Date.now();
-    uhrTimer = setInterval(() => { $('time').textContent = mmss((Date.now() - startZeit) / 1000); }, 500);
-    $('start').disabled = true; $('stop').disabled = false; $('result').classList.add('hidden');
-    $('text').innerHTML = '<span class="muted">Aufnahme läuft – der erste Text erscheint nach etwa 30 Sekunden.</span>';
+    uhrTimer = setInterval(() => { $('time').textContent = mmss(laufBasis + (pausiert ? 0 : (Date.now() - startZeit) / 1000)); }, 500);
+    $('start').disabled = true; $('stop').disabled = false; $('pause').disabled = false; $('pause').textContent = '❚❚ Pause';
+    $('result').classList.add('hidden');
+    if (fortsetzen) textAnzeigen();
     statusAnzeigen();
     for (const t of streams.flatMap(s => s.getTracks())) t.onended = () => { if (aufnahmeLaeuft && t.kind === 'audio') stoppen(); };
     modellLaden().catch(() => {});
@@ -510,12 +538,34 @@ $('start').onclick = async () => {
     $('recHint').innerHTML = `<span class="err">Start nicht möglich: ${e.message}</span> – Mikrofon im Browser erlauben (Schloss-Symbol links in der Adresszeile).`;
     streams.forEach(s => s.getTracks().forEach(t => t.stop()));
   }
+}
+
+$('pause').onclick = async () => {
+  if (!aufnahmeLaeuft) return;
+  if (!pausiert) {
+    pausiert = true; laufBasis += (Date.now() - startZeit) / 1000;
+    try { recorder.pause(); } catch {}
+    await abschnittAbschliessen(true);
+    (sitzung.pausen ||= []).push({ von: uhr(new Date()), bis: '', bei: sitzung.versatz });
+    await put('sitzungen', sitzung);
+    $('pause').textContent = '▶ Weiter';
+    $('recHint').textContent = 'Pause – nichts wird aufgenommen. Mit »Weiter« geht es in derselben Besprechung weiter.';
+    abarbeiten();
+  } else {
+    const p = sitzung.pausen[sitzung.pausen.length - 1]; if (p && !p.bis) p.bis = uhr(new Date());
+    await put('sitzungen', sitzung);
+    pausiert = false; startZeit = Date.now();
+    try { recorder.resume(); } catch {}
+    $('pause').textContent = '❚❚ Pause'; $('recHint').textContent = '';
+  }
+  textAnzeigen(); statusAnzeigen();
 };
 
 async function stoppen() {
   if (!aufnahmeLaeuft) return;
+  if (pausiert) { const p = sitzung.pausen[sitzung.pausen.length - 1]; if (p && !p.bis) { sitzung.pausen.pop(); } pausiert = false; }
   aufnahmeLaeuft = false; clearInterval(uhrTimer);
-  $('stop').disabled = true;
+  $('stop').disabled = true; $('pause').disabled = true;
   try { recorder && recorder.state !== 'inactive' && recorder.stop(); } catch {}
   streams.forEach(s => s.getTracks().forEach(t => t.stop()));
   await new Promise(r => setTimeout(r, 300));
@@ -541,8 +591,8 @@ function transkriptText(s) {
     `- Spracherkennung: ${modellWahl ? modellWahl.name : '–'} (lokal, ohne Sprechertrennung)`,
     `- Aufnahme angekündigt: ja`, `- Automatische Löschung: ${deDatum(loeschen)}`, '', '## Text', '',
   ];
-  const zeilen = s.abschnitte.filter(a => a.text).map(a => `[${mmss(a.start)}] ${a.text}`);
-  return kopf.join('\n') + (zeilen.join('\n') || '(kein Text erkannt)') + '\n';
+  const z = zeilen(s, false);
+  return kopf.join('\n') + (z.join('\n') || '(kein Text erkannt)') + '\n';
 }
 function dateiName(s) {
   const m = s.meta;
@@ -565,7 +615,7 @@ function ergebnisAnzeigen() {
                 : `<b class="warn">Kein Transkripte-Ordner verbunden.</b> <span class="muted">»Protokollieren« kopiert das Transkript in die Zwischenablage – in Claude einmal Strg + V.</span>`);
 }
 async function abschliessen() {
-  sitzung.status = 'fertig';
+  sitzung.status = 'fertig'; sitzung.datei = '';
   await put('sitzungen', sitzung);
   await speichernImOrdner(false);
   $('liveState').textContent = 'fertig'; $('liveState').className = 'pill ok';
