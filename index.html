@@ -148,7 +148,7 @@ Der Browser merkt sich die Ordner; ab und zu fragt er kurz nach der Bestätigung
 <div class="row"><button id="wipe">Alle Aufnahmen jetzt löschen</button><button id="dropModel">Sprachmodell entfernen</button></div>
 </details>
 </section>
-<p class="muted" style="text-align:center">Protokoll-Aufnahme · Kansoka · Version 1.4</p>
+<p class="muted" style="text-align:center">Protokoll-Aufnahme · Kansoka · Version 1.5</p>
 </main>
 
 <script>
@@ -443,6 +443,7 @@ async function abarbeiten() {
       await del('pcm', `${sitzung.id}:${i}`);
       await put('sitzungen', sitzung);
       textAnzeigen(); statusAnzeigen();
+      if (!aufnahmeLaeuft && schlange.length) $('resultBox').innerHTML = `<b>Text wird noch verschriftet …</b> <span class="muted">noch ${schlange.length} Abschnitt(e). »Protokollieren« wird gleich aktiv – Fenster bitte offen lassen.</span>`;
     }
   } catch (e) {
     $('recHint').innerHTML = `<span class="err">Spracherkennung gestoppt: ${e.message}</span> – Ton ist gesichert; unter »Spracherkennung« ein anderes Modell wählen und neu laden.`;
@@ -600,6 +601,11 @@ async function stoppen() {
   sitzung.ende = uhr(new Date()); sitzung.status = 'verschriften';
   await put('sitzungen', sitzung);
   $('recHint').textContent = schlange.length ? 'Aufnahme beendet – der restliche Text wird jetzt verschriftet. Fenster bitte offen lassen.' : '';
+  // Übergabe-Bereich sofort zeigen, »Protokollieren« erst nach dem Verschriften aktiv
+  $('result').classList.remove('hidden');
+  $('protokollieren').disabled = true; $('weiter').disabled = true;
+  $('resultBox').innerHTML = `<b>Text wird noch verschriftet …</b> <span class="muted">noch ${schlange.length} Abschnitt(e). »Protokollieren« wird gleich aktiv – Fenster bitte offen lassen.</span>`;
+  $('result').scrollIntoView({ behavior: 'smooth', block: 'center' });
   statusAnzeigen();
   nachholen = false; abarbeiten();
 }
@@ -648,6 +654,8 @@ async function abschliessen() {
   $('recHint').textContent = '';
   ergebnisAnzeigen();
   $('result').classList.remove('hidden');
+  $('protokollieren').disabled = false; $('weiter').disabled = false;
+  $('result').scrollIntoView({ behavior: 'smooth', block: 'center' });
   $('start').disabled = false;
   $('recover').classList.add('hidden');
 }
